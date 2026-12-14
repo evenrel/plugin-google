@@ -1,0 +1,24 @@
+{
+  "api_version": "evenrel.plugin.v1",
+  "id": "evenrel.google",
+  "version": "1.0.0",
+  "name": "Google",
+  "capability": "evenrel.user.authentication.v1",
+  "protocol": "oidc",
+  "pkce": "S256",
+  "authorization_endpoint": "https://accounts.google.com/o/oauth2/v2/auth",
+  "token_endpoint": "https://oauth2.googleapis.com/token",
+  "issuer": "https://accounts.google.com",
+  "jwks_uri": "https://www.googleapis.com/oauth2/v3/certs",
+  "subject_field": "sub",
+  "scopes": [
+    "openid",
+    "email",
+    "profile"
+  ],
+  "allowed_hosts": [
+    "accounts.google.com",
+    "oauth2.googleapis.com",
+    "www.googleapis.com"
+  ]
+}
