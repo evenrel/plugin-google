@@ -7,10 +7,45 @@ permissions:
 
 jobs:
   manifest:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Check the reviewed provider configuration
         run: python3 check.py
+      - name: Check out the supported EvenRel parser
+        uses: actions/checkout@v4
+        with:
+          repository: evenrel/evenrel
+          ref: 945e8ec8a3602e4354639871954a14edae8b6a82
+          path: host
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: host/go.mod
+          cache-dependency-path: host/go.sum
+      - name: Test the v1 manifest and reproducible bundle with a disposable key
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          temp=$(mktemp -d)
+          trap 'rm -rf -- "$temp"' EXIT
+          go -C host build -mod=readonly -o "$temp/evenrel" ./cmd/evenrel
+          export PATH="$temp:$PATH"
+          evenrel plugin validate plugin.json --json
+          evenrel plugin keygen --private-key "$temp/test.seed" --public-key "$temp/test.pub"
+          evenrel plugin sign plugin.json --private-key "$temp/test.seed" --signature "$temp/plugin.sig"
+          for name in first second; do
+            python3 -B bundle.py --public-key "$temp/test.pub" --signature "$temp/plugin.sig" --output "$temp/$name.zip"
+          done
+          cmp "$temp/first.zip" "$temp/second.zip"
+          unzip -q "$temp/first.zip" -d "$temp/unpacked"
+          cd "$temp/unpacked"
+          sha256sum --check SHA256SUMS
+          evenrel plugin verify plugin.json --public-key "$temp/test.pub" --signature plugin.sig --json
+          printf '\n' >> plugin.json
+          if evenrel plugin verify plugin.json --public-key "$temp/test.pub" --signature plugin.sig; then
+            exit 1
+          fi

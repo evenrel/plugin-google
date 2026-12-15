@@ -47,3 +47,31 @@ in an isolated instance before enabling access for users.
 
 Rotating the secret keeps the identity namespace. Changing the client ID
 requires a namespace review. Retain an independent Operator recovery path.
+
+## Prepare a signed archive
+
+Version 1.0.0 uses `evenrel.plugin.v1`. CI builds the
+[tested EvenRel CLI](https://github.com/evenrel/evenrel/tree/945e8ec8a3602e4354639871954a14edae8b6a82)
+and exercises signing and verification with a disposable key. No CI test
+key or archive is a release. Review any change of the pinned host revision.
+
+On an isolated signing host, validate the reviewed checkout. Keep the signing
+seed in a private directory outside the repository. Set `KEY_DIR` and `OUT`
+to separate protected directories. Use a previously approved publisher public
+key and put the trusted EvenRel executable on `PATH`.
+
+```sh
+python3 check.py
+evenrel plugin validate plugin.json --json
+evenrel plugin sign plugin.json --private-key "$KEY_DIR/publisher.seed" --signature "$OUT/plugin.sig"
+python3 -B bundle.py --public-key "$KEY_DIR/publisher.pub" --signature "$OUT/plugin.sig" \
+  --output "$OUT/plugin-google-1.0.0.zip"
+```
+
+The archive contains only `plugin.json`, `plugin.sig` and `SHA256SUMS`.
+Compare the reported key fingerprint and trust digest against the approval
+record. Recipients must independently obtain the trusted public key and run
+`evenrel plugin verify` after unpacking. A checksum only detects corruption.
+Use a new version for each release. An in-place upgrade preserves bindings
+only when the signer and trust digest stay unchanged. For a policy change,
+approve a separate source and link it before withdrawing the old one.
